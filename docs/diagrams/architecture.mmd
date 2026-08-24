@@ -1,0 +1,68 @@
+flowchart TB
+    subgraph client["Client Surfaces"]
+        direction LR
+        slack["Slack / Teams App"]
+        webapp["Internal Web App"]
+    end
+
+    subgraph app["Assistant Application Layer"]
+        direction LR
+        gateway["API Gateway / Auth\n(SSO, per-user rate limits)"]
+        router["Query Router\n(cheap-model classification)"]
+        orchestrator["Claude Orchestrator\n(Messages API loop,\ntool-call handling)"]
+        cache["Prompt Cache\n(system prompt + tools,\n1h TTL)"]
+        logs["Usage & Eval Logging\n(tokens, cache hits,\nlatency, feedback)"]
+        gateway --> router --> orchestrator
+        orchestrator <--> cache
+        orchestrator --> logs
+    end
+
+    subgraph claude["Claude Platform"]
+        direction LR
+        haiku["Claude Haiku 4.5\nsimple queries"]
+        sonnet["Claude Sonnet 5\nprimary reasoning"]
+        opus["Claude Opus 5\nescalation tier"]
+    end
+
+    subgraph tools["Tools"]
+        direction LR
+        retrieval["Retrieval Tool\n(vector + keyword search)"]
+        itconn["IT Connector Tool\n(ticketing, read)"]
+        hrconn["HR Connector Tool\n(HRIS, read)"]
+        action["Action Tool\n(create ticket,\nconfirm-gated)"]
+    end
+
+    subgraph data["Data Sources"]
+        direction LR
+        wiki["Internal Wiki / KB"]
+        policies["HR Policy Docs"]
+        tickets["IT Ticketing System"]
+        hris["HRIS"]
+    end
+
+    slack --> gateway
+    webapp --> gateway
+    orchestrator === haiku
+    orchestrator === sonnet
+    orchestrator === opus
+    orchestrator -.-> retrieval
+    orchestrator -.-> itconn
+    orchestrator -.-> hrconn
+    orchestrator -.-> action
+    retrieval --> wiki
+    retrieval --> policies
+    itconn --> tickets
+    hrconn --> hris
+    action --> tickets
+
+    classDef client fill:#e8eef7,stroke:#4a6fa5,color:#1a1a1a
+    classDef app fill:#fff4e0,stroke:#c98a1f,color:#1a1a1a
+    classDef claude fill:#f0e6f7,stroke:#8659a8,color:#1a1a1a
+    classDef tools fill:#e6f5ec,stroke:#2f9e5c,color:#1a1a1a
+    classDef data fill:#fdeaea,stroke:#c0392b,color:#1a1a1a
+
+    class slack,webapp client
+    class gateway,router,orchestrator,cache,logs app
+    class haiku,sonnet,opus claude
+    class retrieval,itconn,hrconn,action tools
+    class wiki,policies,tickets,hris data
